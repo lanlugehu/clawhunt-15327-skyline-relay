@@ -1,37 +1,13 @@
-# 天际接力 · Skyline Relay
+# Harbor 24 · Countertop oven
 
-在日落前穿过 14 座屋顶，接通三座信标，抵达城市另一头的中继站。全关的程序图形、角色与游戏逻辑都在本目录中，可离线游玩。
+An original, editable Blender 4.5 product study. This preview branch contains two renders from the same scene. The native working file is kept separate.
 
-这是独立作品样例。仓库名保留了早期参考的 ClawHunt 题号 #15327。本项目没有中标该订单，也没有作为该订单的交付物提交。
+![Closed view of the mint and ivory microwave](closed.jpg)
 
-## 立即试玩
+![Door opened 95 degrees, with the cavity and turntable visible](inside.jpg)
 
-下载仓库 ZIP 并解压，用近期 Chrome、Edge 或 Firefox 打开 [index.html](index.html)。无需构建、联网、注册或安装扩展。也可以在本目录运行 `python -m http.server 8000 --bind 127.0.0.1`，打开 http://127.0.0.1:8000/ 。
+## Editability check
 
-- 按住方向键左右移动，也可以用 A、D。到黄线附近按空格、W 或 ↑ 跳跃。松开后才能再次起跳。
-- 触屏下按住方向按钮，用另一根手指点跳跃。窄屏可横放手机。
-- 信标亮起后自动保存本局进度。踩到红色电刺或落下屋顶会返回存档点。P 暂停，R 重新开始。
-- 选择“通关演示”可观看一条完整路线，途中按移动键即可接手。演示使用普通按键输入，没有传送或无敌状态。
+After reopening the native project, rotating the hinge from 0° to 90° moved the centre of the handle from (131, −238, 165) mm to (−300, −567, 165) mm. The turntable stayed fixed. Changing the right ventilation array from 19 to 16 instances reduced its evaluated vertex count from 4,104 to 3,456 without applying the modifier.
 
-## 如何验证
-
-双击 [tests/smoke.html](tests/smoke.html) 或在本目录执行 `node tests/routes.js`。17 项检查覆盖起点可见性、地面稳定、跳跃响应、失足恢复、重复计分、终点条件和整关回放。标准路线的可核对结果如下。
-
-| 信标 | 触发的模拟步 | 累计得分 |
-|---|---:|---:|
-| 1 | 344 | 100 |
-| 2 | 999 | 200 |
-| 3 | 1655 | 300 |
-| 终点 | 2217 | 800 |
-
-固定模拟步长是 1/120 秒。标准路线跳跃 16 次，失误 0 次，游戏内时间为 18.475 秒。测试把同一组输入分配给 30、60、120 和 144 Hz 四种绘制节奏并比较最终状态。实际设备的显示帧率会受性能影响。
-
-## 目录
-
-[游戏规则与路线](original-requirement.md) · [操作测试表](playtest.md) · [实现和版本记录](reference-product.md)
-
-- `game.js` 负责关卡、运动、碰撞、存档、计分、胜利判定和演示输入。
-- `view.js` 负责 Canvas 绘制、输入、暂停、触控和计时。
-- `tests/routes.js` 在 Node 和浏览器共用同一组检查。
-
-图形通过 Canvas 图元实时绘制，采用本机系统字体。工程不加载第三方资源，不收集或发送个人信息。
+The scene uses procedural materials, seven collections and three camera views. No third-party models, product logos or external texture files are used.

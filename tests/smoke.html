@@ -1,8 +1,0 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Skyline Relay · Route verification</title>
-<style>body{margin:8vh auto;max-width:820px;background:#111c33;color:#f5ead9;font:16px/1.6 system-ui;padding:0 20px}pre{color:#80fbd3;white-space:pre-wrap;font:15px/1.75 monospace}a{color:#f7cd84}h1{font-size:26px}</style>
-<h1>Skyline Relay · Route verification</h1><pre id="out">Running…</pre><a href="../index.html">Play Skyline Relay →</a>
-<script src="../game.js"></script><script src="routes.js"></script><script>
-const out=document.getElementById('out');
-try{const r=runRouteTests();out.textContent=r.rows.join('\n')+'\n\n'+r.rows.length+' passed · '+r.ticks+' ticks · '+r.seconds+' s · '+r.deaths+' deaths · '+r.score+' points';document.body.dataset.status='passed'}
-catch(e){out.textContent=String(e);out.style.color='#f99';document.body.dataset.status='failed';throw e}
-</script></html>

@@ -1,47 +1,83 @@
-/* Skyline Relay, an original procedural Canvas 2D game.
- * No external assets or libraries are used.  All shapes are rendered from code.
- */
-(function(global){
-  const W=960,H=540,GRAVITY=1800,MAX_SPEED=330,JUMP=-650;
-  const level={width:5200,height:1800,spawn:{x:100,y:1370},goal:{x:4980,y:380},
-    platforms:[
-      [0,1500,760,80],[900,1410,360,50],[1390,1290,320,50],[1810,1150,360,50],[2210,1010,360,50],
-      [2650,900,330,50],[3070,760,360,50],[3490,650,300,50],[3850,540,340,50],[4300,440,360,50],[4820,370,320,50],
-      [1220,1560,170,38],[1700,1430,140,38],[2520,1210,180,38],[2980,1080,160,38],[3380,950,170,38],[3750,820,150,38],[4200,690,180,38]
-    ],
-    beacons:[{x:1060,y:1350},{x:2360,y:950},{x:3980,y:475}],
-    hazards:[[760,1540,140,40],[1260,1450,130,40],[1710,1330,100,40],[2170,1190,100,40],[2530,940,120,40],[2990,800,80,40],[3370,690,110,40],[4190,480,110,40]],
-    checkpoints:[{x:100,y:1370},{x:2150,y:1060},{x:3830,y:450}]
-  };
-  function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
-  function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
-  function makeState(){return {player:{x:level.spawn.x,y:level.spawn.y,w:30,h:42,vx:0,vy:0,onGround:false},cameraX:0,beacons:[false,false,false],checkpoint:0,score:0,deaths:0,won:false,time:0};}
-  function respawn(s){const cp=level.checkpoints[s.checkpoint];s.player.x=cp.x;s.player.y=cp.y;s.player.vx=0;s.player.vy=0;s.deaths++;}
-  function step(s,input,dt){
-    if(s.won)return s; s.time+=dt; const p=s.player;
-    const left=!!input.left,right=!!input.right,jump=!!input.jump;
-    if(left)p.vx-=1700*dt;if(right)p.vx+=1700*dt;if(!left&&!right)p.vx*=Math.pow(.0008,dt);
-    p.vx=clamp(p.vx,-MAX_SPEED,MAX_SPEED); if(jump&&p.onGround){p.vy=JUMP;p.onGround=false;}
-    p.vy+=GRAVITY*dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.onGround=false;
-    for(const q of level.platforms){const r={x:q[0],y:q[1],w:q[2],h:q[3]};if(overlap(p,r)&&p.vy>=0&&p.y+p.h-p.vy*dt<=r.y){p.y=r.y-p.h;p.vy=0;p.onGround=true;}}
-    for(const q of level.hazards){const r={x:q[0],y:q[1],w:q[2],h:q[3]};if(overlap(p,r)){respawn(s);break;}}
-    if(p.y>level.height||p.x<0)respawn(s); p.x=clamp(p.x,0,level.width-p.w);
-    level.beacons.forEach((b,i)=>{if(!s.beacons[i]&&Math.hypot((p.x+p.w/2)-b.x,(p.y+p.h/2)-b.y)<42){s.beacons[i]=true;s.score+=100;}});
-    level.checkpoints.forEach((c,i)=>{if(p.x>c.x&&i>s.checkpoint)s.checkpoint=i;});
-    if(p.x+p.w>level.goal.x&&p.y+p.h>level.goal.y-80&&s.beacons.every(Boolean)){s.won=true;s.score+=500;}
-    s.cameraX=clamp(p.x-W*.35,0,level.width-W);return s;
+/* Skyline Relay, original 2D platformer. Engine uses feet coordinates in world pixels. */
+(function(root){
+'use strict';
+const W=1024,H=576,DT=1/120,G=1750,JUMP=690,MAX=326;
+const roofs=[
+ [0,424,410],[514,368,286],[910,316,300],[1330,385,450],
+ [1900,315,245],[2280,276,270],[2688,342,326],[3150,415,440],
+ [3720,334,220],[4080,270,260],[4470,346,315],[4925,393,430],
+ [5480,306,205],[5815,260,465]
+].map(([x,y,w],id)=>({x,y,w,id,end:x+w}));
+const pins=[2,6,10].map((id,i)=>({id,x:roofs[id].x+126,y:roofs[id].y,i}));
+const traps=[3,7,11].map(id=>({id,x:roofs[id].x+195,y:roofs[id].y,w:54,h:23}));
+const width=roofs.at(-1).end,goal={x:6100,y:260};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const approach=(v,target,d)=>v<target?Math.min(v+d,target):Math.max(v-d,target);
+function create(){
+ return {p:{x:92,y:roofs[0].y,vx:0,vy:0,face:1,ground:0,age:0},ticks:0,cam:0,lit:0,
+         deaths:0,checkpoint:0,coyote:12,buffer:0,pressed:false,jumps:0,won:false,
+         flash:0,memo:'',memoTicks:0,pulse:0,lastEvent:'',stamp:0};
+}
+function message(s,text,time=150){s.memo=text;s.memoTicks=time;}
+function emit(s,e){s.lastEvent=e;s.stamp++}
+function respawn(s,type){
+ const r=roofs[s.checkpoint];
+ Object.assign(s.p,{x:r.x+(s.checkpoint?126:92),y:r.y,vx:0,vy:0,ground:r.id,face:1,age:0});
+ s.cam=clamp(s.p.x-300,0,width-W);s.deaths++;s.flash=24;s.coyote=12;s.buffer=0;
+ message(s,type==='spike'?'避开红色电刺 · 已返回存档点':'失足 · 已返回存档点',112);emit(s,type);
+}
+function step(s,input={}){
+ if(s.won)return s;
+ const p=s.p;
+ ++s.ticks; ++p.age;
+ for(const f of ['flash','memoTicks','pulse'])if(s[f]>0)--s[f];
+ if(input.jump&&!s.pressed)s.buffer=15;
+ else if(s.buffer>0)s.buffer--;
+ s.pressed=!!input.jump;
+ const dir=Number(!!input.right)-Number(!!input.left);
+ if(dir)p.face=dir;
+ p.vx=approach(p.vx,dir*MAX,(dir?(p.ground>=0?2280:1570):(p.ground>=0?2800:1060))*DT);
+ if(p.ground>=0)s.coyote=12;else if(s.coyote>0)--s.coyote;
+ if(s.buffer>0&&s.coyote>0){
+  p.vy=-JUMP;p.ground=-1;s.buffer=s.coyote=0;s.jumps++;emit(s,'jump');
+ }
+ const prev=p.y;
+ p.x=clamp(p.x+p.vx*DT,12,width-12);
+ p.vy=Math.min(1020,p.vy+G*DT);p.y+=p.vy*DT;p.ground=-1;
+ for(const r of roofs){
+  if(p.vy>=0&&prev<=r.y+.001&&p.y>=r.y&&p.x+10>r.x&&p.x-10<r.end){
+   p.y=r.y;p.vy=0;p.ground=r.id;break;
   }
-  function draw(ctx,s){
-    const cx=s.cameraX;ctx.clearRect(0,0,W,H);let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#142b4b');g.addColorStop(1,'#07101d');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-    ctx.fillStyle='#1c385b';for(let i=0;i<28;i++){let x=((i*251-cx*.16)%1200+1200)%1200;let h=50+(i*37)%170;ctx.fillRect(x,H-70-h,60,h);}
-    ctx.save();ctx.translate(-cx,0); for(const q of level.platforms){ctx.fillStyle='#3d6a99';ctx.fillRect(q[0],q[1],q[2],q[3]);ctx.fillStyle='#71b7e9';ctx.fillRect(q[0],q[1],q[2],6);} for(const q of level.hazards){ctx.fillStyle='#e34d6b';ctx.beginPath();for(let x=q[0];x<q[0]+q[2];x+=20){ctx.moveTo(x,q[1]+q[3]);ctx.lineTo(x+10,q[1]);ctx.lineTo(x+20,q[1]+q[3]);}ctx.fill();}
-    level.beacons.forEach((b,i)=>{if(!s.beacons[i]){ctx.fillStyle='#ffd66b';ctx.beginPath();ctx.arc(b.x,b.y,13,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff3b3';ctx.stroke();}});ctx.fillStyle=s.beacons.every(Boolean)?'#72f0ad':'#6b7894';ctx.fillRect(level.goal.x,level.goal.y-65,18,65);ctx.fillStyle='#f5f7ff';ctx.fillRect(level.goal.x+18,level.goal.y-65,70,28);
-    const p=s.player;ctx.fillStyle='#8ce4ff';ctx.fillRect(p.x,p.y,p.w,p.h);ctx.fillStyle='#102238';ctx.fillRect(p.x+7,p.y+10,6,6);ctx.fillRect(p.x+19,p.y+10,6,6);ctx.restore();
-    ctx.fillStyle='#d8e7ff';ctx.font='16px system-ui';ctx.fillText(`信标 ${s.beacons.filter(Boolean).length}/3   得分 ${s.score}   失误 ${s.deaths}`,18,28);if(s.won){ctx.fillStyle='#0a1829cc';ctx.fillRect(220,180,520,150);ctx.fillStyle='#9ff2bf';ctx.font='bold 34px system-ui';ctx.fillText('验收完成',380,240);ctx.font='18px system-ui';ctx.fillStyle='#e8f0ff';ctx.fillText('全部信标已收集，已抵达终点。按 R 可重玩。',286,278);}
+ }
+ for(const a of traps){
+  if(p.x+9>a.x+3&&p.x-9<a.x+a.w-3&&p.y>a.y-a.h+4&&p.y-34<a.y){
+   respawn(s,'spike');return s;
   }
-  function run(canvas,status){const ctx=canvas.getContext('2d');let s=makeState(),keys={};addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight',' ','a','d','A','D'].includes(e.key))e.preventDefault();keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='r')s=makeState();});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);let last=performance.now();function frame(now){const dt=Math.min(.033,(now-last)/1000);last=now;step(s,{left:keys.a||keys.arrowleft,right:keys.d||keys.arrowright,jump:keys[' ']||keys.w||keys.arrowup},dt);draw(ctx,s);status.textContent=s.won?'验收完成：已收集全部信标并抵达终点。':'目标：穿过三段高空平台，收集 3 个信标并抵达终点。';requestAnimationFrame(frame);}requestAnimationFrame(frame);return s;}
-  function selfTest(){const s=makeState(),out=[];out.push(['spawn',s.player.x===100&&s.player.y===1370]);for(let i=0;i<240;i++)step(s,{right:true},1/60);out.push(['movement',s.player.x>100]);for(let i=0;i<30;i++)step(s,{right:true,jump:i===0},1/60);out.push(['jump',s.player.y<1370]);out.push(['level-platforms',level.platforms.length>=10]);out.push(['beacons',level.beacons.length===3]);return out;}
-  global.PlatformerCore={level,makeState,step,draw,run,selfTest};
-  const c=document.getElementById('game'),status=document.getElementById('status'),tr=document.getElementById('test-result');if(location.search.includes('test=1')){c.style.display='none';tr.style.display='block';const r=selfTest();tr.textContent=r.map(x=>`${x[1]?'PASS':'FAIL'}  ${x[0]}`).join('\n');}else if(c&&status)run(c,status);
-})(window);
-
+ }
+ if(p.y>H+64){respawn(s,'fall');return s;}
+ for(const b of pins){
+  if(Math.abs(p.x-b.x)<32&&p.y<=b.y+4&&p.y>=b.y-111&&!(s.lit&(1<<b.i))){
+   s.lit|=1<<b.i;s.pulse=60;
+   if(b.id>s.checkpoint)s.checkpoint=b.id;
+   message(s,'信标 '+(b.i+1)+' 已接通 · 进度已保存');emit(s,'beacon');
+  }
+ }
+ if(p.x>=goal.x-8&&p.ground===roofs.length-1){
+  if(s.lit===7){s.won=true;emit(s,'won');}
+  else if(!s.memoTicks){message(s,'还有信标未点亮 · 向左返回收集');emit(s,'locked')}
+ }
+ const target=clamp(p.x-310,0,width-W);
+ s.cam+=clamp((target-s.cam)*.095,-7,7);
+ return s;
+}
+function count(s){return (s.lit&1)+((s.lit>>1)&1)+((s.lit>>2)&1)}
+function score(s){return count(s)*100+(s.won?500:0)}
+// A replay is just normal left/right/jump input at 120 Hz. It never changes the world.
+const takeoffs=[355,746,1155,1435,1725,2090,2495,2959,3255,3540,3890,4285,4730,5030,5304,5630];
+function guide(s){
+ return {right:true,jump:takeoffs.some(x=>s.p.x>=x&&s.p.x<x+6)};
+}
+const core={W,H,DT,roofs,pins,traps,goal,width,create,step,guide,count,score,clamp,MAX,JUMP,G,takeoffs};
+root.Skyline=core;
+if(typeof module!=='undefined')module.exports=core;
+})(typeof window==='undefined'?globalThis:window);

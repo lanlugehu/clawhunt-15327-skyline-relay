@@ -1,0 +1,2 @@
+<!doctype html><meta charset="utf-8"><title>Skyline Relay smoke test</title><pre id="out">Running…</pre><script src="../game.js"></script><script>const result=PlatformerCore.selfTest();const failed=result.filter(x=>!x[1]);document.getElementById('out').textContent=result.map(x=>(x[1]?'PASS':'FAIL')+'  '+x[0]).join('\n')+'\n\n'+(failed.length?'SMOKE TEST FAILED':'SMOKE TEST PASSED');document.body.dataset.status=failed.length?'failed':'passed';</script>
+
